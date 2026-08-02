@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeepCalc AI</title>
+  <style>
+    :root {
+      --bg: #0b0b0e;
+      --card-bg: #1c1c1e;
+      --btn-gray: #2c2c2e;
+      --btn-gray-hover: #3a3a3c;
+      --btn-light-gray: #a5a5a5;
+      --btn-light-gray-hover: #d1d1d6;
+      --btn-orange-calc: #ff9f0a;
+      --btn-orange-hover: #ffb340;
+      
+      --modal-bg: #1c1c1e;
+      --btn-pro-dark: #2c2c2e;
+      --btn-ultimate-bright: #ff9f0a;
+      
+      --text: #ffffff;
+      --text-muted: #8e8e93;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #1c1c24 0%, var(--bg) 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .calculator {
+      background: rgba(28, 28, 30, 0.6);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 48px;
+      padding: 28px 20px 24px 20px;
+      width: 100%;
+      max-width: 360px;
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.1);
+      position: relative;
+    }
+
+    .badge {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.1);
+      color: #d1d1d6;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      margin: 0 auto 20px auto;
+      width: fit-content;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .display-screen {
+      background: transparent;
+      min-height: 140px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: flex-end;
+      margin-bottom: 20px;
+      padding: 0 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .expression {
+      color: var(--text-muted);
+      font-size: 1.25rem;
+      min-height: 28px;
+      font-weight: 400;
+      word-break: break-all;
+    }
+
+    .main-text {
+      font-size: 4rem;
+      font-weight: 300;
+      letter-spacing: -1px;
+      color: #fff;
+      transition: all 0.2s ease;
+      line-height: 1.1;
+    }
+
+    .ai-status {
+      display: none;
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      background: rgba(18, 18, 20, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 15px;
+      text-align: center;
+      border-radius: 24px;
+      z-index: 10;
+    }
+
+    .ai-status.active {
+      display: flex;
+    }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid rgba(255, 159, 10, 0.15);
+      border-top-color: var(--btn-orange-calc);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 14px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .status-msg {
+      font-size: 0.95rem;
+      color: var(--btn-orange-calc);
+      font-weight: 500;
+      animation: pulse 1.2s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { opacity: 0.6; }
+      to { opacity: 1; }
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .keypad button {
+      background: var(--btn-gray);
+      border: none;
+      color: var(--text);
+      font-size: 1.75rem;
+      font-weight: 400;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .keypad button:active {
+      transform: scale(0.92);
+      filter: brightness(1.3);
+    }
+
+    .keypad button.top-row {
+      background: var(--btn-light-gray);
+      color: #000000;
+      font-weight: 500;
+    }
+
+    .keypad button.op {
+      background: var(--btn-orange-calc);
+      color: #ffffff;
+      font-size: 2rem;
+    }
+
+    .keypad button.zero {
+      grid-column: span 2;
+      aspect-ratio: auto;
+      border-radius: 40px;
+      justify-content: flex-start;
+      padding-left: 28px;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 100;
+      padding: 20px;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .modal {
+      background: var(--modal-bg);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 36px;
+      padding: 36px 20px 24px 20px;
+      max-width: 340px;
+      width: 100%;
+      text-align: center;
+      transform: scale(0.88);
+      transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      position: relative;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
+    }
+
+    .modal-overlay.active .modal {
+      transform: scale(1);
+    }
+
+    .modal-header-icon {
+      margin-bottom: 12px;
+    }
+
+    .modal h2 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+
+    .modal p {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      line-height: 1.4;
+      margin-bottom: 24px;
+      padding: 0 8px;
+    }
+
+    .bundle-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .btn-buy {
+      border: none;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 24px;
+      transition: filter 0.2s ease, transform 0.1s ease;
+      height: 72px;
+      border-radius: 20px;
+      width: 100%;
+    }
+
+    .btn-buy:active {
+      filter: brightness(1.15);
+      transform: scale(0.97);
+    }
+
+    .btn-pro {
+      background: var(--btn-pro-dark);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    .btn-ultimate {
+      background: var(--btn-ultimate-bright);
+      color: #000000;
+    }
+
+    .bundle-name {
+      font-size: 1.05rem;
+      font-weight: 700;
+      text-align: left;
+    }
+
+    .bundle-price-block {
+      font-size: 0.9rem;
+      font-weight: 600;
+      opacity: 0.9;
+    }
+
+    .toast {
+      position: fixed;
+      top: 24px;
+      background: rgba(44, 44, 46, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      padding: 12px 24px;
+      border-radius: 30px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      transform: translateY(-100px);
+      opacity: 0;
+      transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease;
+      z-index: 200;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="calculator">
+    <div class="badge">Apple Intelligence v2.0</div>
+    
+    <div class="display-screen">
+      <div class="expression" id="expression"></div>
+      <div class="main-text" id="mainDisplay">0</div>
+
+      <div class="ai-status" id="aiStatus">
+        <div class="spinner"></div>
+        <div class="status-msg" id="statusMsg">Thinking...</div>
+      </div>
+    </div>
+
+    <div class="keypad">
+      <button onclick="clearDisplay()" class="top-row">AC</button>
+      <button onclick="toggleSign()" class="top-row">±</button>
+      <button onclick="appendOp('%')" class="top-row">%</button>
+      <button onclick="appendOp('/')" class="op">÷</button>
+
+      <button onclick="appendNum('7')">7</button>
+      <button onclick="appendNum('8')">8</button>
+      <button onclick="appendNum('9')">9</button>
+      <button onclick="appendOp('*')" class="op">×</button>
+
+      <button onclick="appendNum('4')">4</button>
+      <button onclick="appendNum('5')">5</button>
+      <button onclick="appendNum('6')">6</button>
+      <button onclick="appendOp('-')" class="op">−</button>
+
+      <button onclick="appendNum('1')">1</button>
+      <button onclick="appendNum('2')">2</button>
+      <button onclick="appendNum('3')">3</button>
+      <button onclick="appendOp('+')" class="op">+</button>
+
+      <button onclick="appendNum('0')" class="zero">0</button>
+      <button onclick="appendNum('.')">.</button>
+      <button onclick="calculate()" class="op">=</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <div class="modal-header-icon">
+        <svg width="36" height="32" viewBox="0 0 34 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M17 1L33 29H1L17 1Z" fill="#FF9F0A" stroke="#FF9F0A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M17 10V18" stroke="black" stroke-width="3" stroke-linecap="round"/>
+          <path d="M17 23H17.01" stroke="black" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h2>Calculation Timed Out</h2>
+      <p>Your expression exceeded free cloud neural capacity. You have 0 AI credits remaining.</p>
+
+      <div class="bundle-btns">
+        <button class="btn-buy btn-pro" onclick="fakeBuy('Pro Bundle')">
+          <div class="bundle-name">Pro Bundle</div>
+          <div class="bundle-price-block">$19.99/mo</div>
+        </button>
+        <button class="btn-buy btn-ultimate" onclick="fakeBuy('Ultimate Bundle')">
+          <div class="bundle-name">Ultimate Bundle</div>
+          <div class="bundle-price-block">$99.99/mo</div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const mainDisplay = document.getElementById('mainDisplay');
+    const expressionDisplay = document.getElementById('expression');
+    const aiStatus = document.getElementById('aiStatus');
+    const statusMsg = document.getElementById('statusMsg');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const toast = document.getElementById('toast');
+
+    let currentInput = '0';
+    let isThinking = false;
+
+    const aiSteps = [
+      "Thinking...",
+      "Getting info by AI...",
+      "Allocating Neural Engine...",
+      "Processing arithmetic tensors...",
+      "Thought for too long! Out of credits!"
+    ];
+
+    function updateDisplay() {
+      mainDisplay.innerText = currentInput;
+    }
+
+    function appendNum(num) {
+      if (isThinking) return;
+      if (currentInput === '0' && num !== '.') {
+        currentInput = num;
+      } else {
+        currentInput += num;
+      }
+      updateDisplay();
+    }
+
+    function appendOp(op) {
+      if (isThinking) return;
+      currentInput += ' ' + op + ' ';
+      updateDisplay();
+    }
+
+    function toggleSign() {
+      if (isThinking || currentInput === '0') return;
+      if (currentInput.startsWith('-')) {
+        currentInput = currentInput.slice(1);
+      } else {
+        currentInput = '-' + currentInput;
+      }
+      updateDisplay();
+    }
+
+    function clearDisplay() {
+      if (isThinking) return;
+      currentInput = '0';
+      expressionDisplay.innerText = '';
+      updateDisplay();
+    }
+
+    function calculate() {
+      if (isThinking || currentInput === '0') return;
+
+      isThinking = true;
+      expressionDisplay.innerText = currentInput + ' =';
+      aiStatus.classList.add('active');
+
+      let stepIndex = 0;
+      statusMsg.innerText = aiSteps[stepIndex];
+
+      const interval = setInterval(() => {
+        stepIndex++;
+        if (stepIndex < aiSteps.length - 1) {
+          statusMsg.innerText = aiSteps[stepIndex];
+        } else {
+          clearInterval(interval);
+          setTimeout(() => {
+            aiStatus.classList.remove('active');
+            modalOverlay.classList.add('active');
+            isThinking = false;
+          }, 800);
+        }
+      }, 1200);
+    }
+
+    function showToast(message) {
+      toast.innerText = message;
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 3500);
+    }
+
+    function fakeBuy(planName) {
+      modalOverlay.classList.remove('active');
+      clearDisplay();
+      showToast(`Subscribed to ${planName}! Credits restored.`);
+    }
+  </script>
+</body>
+</html>
